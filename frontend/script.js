@@ -128,6 +128,7 @@ $('#close').onclick = () => $('#detail').close();
 const SpeechRecognitionApi = window.SpeechRecognition || window.webkitSpeechRecognition;
 let recognition = null;
 let callActive = false;
+let microphoneStarting = false;
 let microphoneMuted = false;
 let processingVoiceTurn = false;
 let voiceHistory = [];
@@ -229,10 +230,32 @@ function startRecognition() {
 }
 
 function updateVoiceControls() {
-  $('#start-call').disabled = callActive;
-  $('#mute-call').disabled = !callActive || !recognition;
+  // A text-first conversation can still opt into microphone input later.
+  $('#start-call').disabled = microphoneStarting || Boolean(recognition);
+  $('#mute-call').disabled = !callActive || !recognition || microphoneStarting;
   $('#mute-call').textContent = microphoneMuted ? 'Unmute microphone' : 'Mute microphone';
   $('#end-call').disabled = !callActive;
+}
+
+function initializeVoiceConversation() {
+  voiceHistory = [];
+  queuedSpeechTurns = [];
+  lastApprovedReply = '';
+  voiceConversationId = newVoiceConversationId();
+  $('#voice-messages').replaceChildren();
+  $('#speak-last').disabled = true;
+  setVoiceSafety('Waiting');
+}
+
+function beginTextConversation() {
+  if (!callActive) {
+    initializeVoiceConversation();
+    callActive = true;
+    microphoneMuted = false;
+    updateVoiceControls();
+  }
+  setCallState('Text conversation', 'connected');
+  $('#voice-support').textContent = 'Text conversation is active. Microphone input is optional; select Start Call to enable speech recognition.';
 }
 
 function primeSpeechOutput() {
@@ -250,24 +273,26 @@ function primeSpeechOutput() {
 
 async function startVoiceCall() {
   primeSpeechOutput();
-  voiceHistory = [];
-  queuedSpeechTurns = [];
-  lastApprovedReply = '';
-  voiceConversationId = newVoiceConversationId();
-  $('#voice-messages').replaceChildren();
-  $('#speak-last').disabled = true;
-  setVoiceSafety('Waiting');
-  callActive = true;
-  microphoneMuted = false;
+  if (microphoneStarting || recognition) return;
+  if (!callActive) {
+    initializeVoiceConversation();
+    callActive = true;
+    microphoneMuted = false;
+  }
+  microphoneStarting = true;
   updateVoiceControls();
   if (!SpeechRecognitionApi) {
+    microphoneStarting = false;
     setCallState('Text conversation', 'connected');
     $('#voice-support').textContent = 'Speech recognition is not supported in this browser. Type messages below; approved replies can still be spoken if speech synthesis is available.';
+    updateVoiceControls();
     return;
   }
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    microphoneStarting = false;
     setCallState('Text conversation', 'connected');
     $('#voice-support').textContent = 'Microphone access requires HTTPS or localhost. You can continue using the text box.';
+    updateVoiceControls();
     return;
   }
   try {
@@ -284,13 +309,16 @@ async function startVoiceCall() {
         throw new Error('On-device English speech recognition is unavailable. Text chat remains active.');
       }
     }
+    if (!callActive) { microphoneStarting = false; return; }
     recognition = configureRecognition();
+    microphoneStarting = false;
     setCallState('Listening', 'connected');
     $('#voice-support').textContent = window.speechSynthesis
       ? 'Microphone ready. VoiceGuard checks each reply before browser speech synthesis. Use “Speak last approved reply” if automatic playback is blocked.'
       : 'Microphone ready. Speech synthesis is unavailable; approved replies will appear as text.';
     startRecognition();
   } catch (error) {
+    microphoneStarting = false;
     console.warn('VoiceGuard microphone setup failed:', error.name, error.message);
     // A microphone or recognition-service problem must not end the text call.
     updateVoiceControls();
@@ -441,6 +469,7 @@ $('#mute-call').onclick = () => {
 };
 $('#end-call').onclick = () => {
   callActive = false;
+  microphoneStarting = false;
   microphoneMuted = false;
   queuedSpeechTurns = [];
   $('#speak-last').disabled = true;
@@ -467,10 +496,7 @@ $('#voice-text-form').onsubmit = (event) => {
   const field = $('#voice-text');
   const text = field.value.trim();
   if (!text) return;
-  if (!callActive) {
-    $('#voice-support').textContent = 'Start Call first. The call can continue in text mode if microphone access is unavailable.';
-    return;
-  }
+  if (!callActive) beginTextConversation();
   const sendButton = $('#voice-text-form button[type="submit"]');
   field.disabled = true;
   sendButton.disabled = true;
