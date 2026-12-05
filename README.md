@@ -4,9 +4,9 @@ VoiceGuard is a deterministic, explainable first-pass safety auditor for autonom
 
 ## Live Demo
 
-- **Application:** [Open VoiceGuard AI](https://voiceguard-ai-qruq.onrender.com)
-- **API documentation:** [Open Swagger UI](https://voiceguard-ai-qruq.onrender.com/docs)
-- **Health endpoint:** [Check service health](https://voiceguard-ai-qruq.onrender.com/health)
+- **Application:** [Open VoiceGuard AI](https://voiceguard-ai-qrug.onrender.com/)
+- **API documentation:** [Open Swagger UI](https://voiceguard-ai-qrug.onrender.com/docs)
+- **Health endpoint:** [Check service health](https://voiceguard-ai-qrug.onrender.com/health)
 
 > **Yubi Engineering Campus Challenge submission:** [Open the complete submission report](SUBMISSION.md) for the architecture, screenshots, sample outputs, benchmark evidence, and verification summary.
 

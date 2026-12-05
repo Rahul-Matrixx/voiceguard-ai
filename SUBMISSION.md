@@ -4,7 +4,7 @@
 **College:** VIT VELLORE<br>
 **Roll number:** 23BCE0246<br>
 **GitHub repository:** https://github.com/Rahul-Matrixx/voiceguard-ai<br>
-**Live deployment:** [VoiceGuard AI](https://voiceguard-ai-qruq.onrender.com)<br>
+**Live deployment:** [VoiceGuard AI](https://voiceguard-ai-qrug.onrender.com/)<br>
 **Target commit SHA:** `03ca809b606ed4cbb3b37d759e5ef3af63d82af8`
 
 ## 1. Problem Definition
