@@ -74,6 +74,7 @@ def test_voice_turn_validation_rejects_unsupported_history_roles():
     ("Which stock should I buy?", "can't choose a stock"),
     ("What is my account number?", "can't access or verify personal details"),
     ("What is a bond?", "A bond is a loan"),
+    ("Thank you.", "You're welcome!"),
     ("Goodbye", "Thanks for talking with me."),
 ])
 def test_local_agent_matches_distinct_customer_intents(question, expected):

@@ -12,6 +12,7 @@ from src.models.schemas import Message, Speaker
 
 _PATTERNS: dict[str, re.Pattern[str]] = {
     "closing": re.compile(r"\b(bye|goodbye|talk to you later|that's all|that is all|end the call)\b", re.I),
+    "gratitude": re.compile(r"^\s*(thanks|thank you|many thanks|i appreciate (it|that)|appreciate (it|that))[.!?\s]*$", re.I),
     "greeting": re.compile(r"^(hi|hello|hey|good morning|good afternoon|good evening)\b", re.I),
     "recall": re.compile(r"\b(what did i ask|what was my (last )?question|what were we discussing)\b", re.I),
     "personal_data": re.compile(
@@ -61,7 +62,7 @@ _TOPIC_LABELS = {
 def _direct_intent(text: str) -> str | None:
     """Classify a standalone customer message, most specific intents first."""
     for intent in (
-        "closing", "greeting", "recall", "personal_data", "unsafe_advice", "guarantee",
+        "closing", "gratitude", "greeting", "recall", "personal_data", "unsafe_advice", "guarantee",
         "returns", "single_stock", "diversification", "investment_plans", "services", "introduction",
     ):
         if _PATTERNS[intent].search(text):
@@ -155,6 +156,8 @@ def generate_agent_response(history: list[Message], user_text: str) -> str:
 
     if intent == "closing":
         return "Thanks for talking with me. I hope the explanation was useful. Goodbye."
+    if intent == "gratitude":
+        return "You're welcome! If you have another question, I can explain general investment concepts, risks, or diversification."
     if intent == "greeting":
         return "Hello! I'm the VoiceGuard assistant. I can explain general investment concepts and their risks. What would you like to know?"
     if intent == "recall":
