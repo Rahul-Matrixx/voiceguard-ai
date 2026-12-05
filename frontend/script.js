@@ -2,9 +2,20 @@ const $ = (selector) => document.querySelector(selector);
 let rows = [];
 
 async function jsonRequest(url, options = {}) {
-  const response = await fetch(url, options);
-  const body = await response.json();
-  if (!response.ok) throw new Error(body.detail || `Request failed (${response.status})`);
+  let response;
+  try {
+    // Dashboard and API are served by the same FastAPI origin, including on Render.
+    response = await fetch(url, options);
+  } catch (_) {
+    throw new Error('Could not reach the VoiceGuard API. Check your connection and try again.');
+  }
+  let body;
+  try { body = await response.json(); } catch (_) { body = null; }
+  if (!response.ok) {
+    const detail = body?.detail;
+    throw new Error(typeof detail === 'string' ? detail : `VoiceGuard API request failed (${response.status}).`);
+  }
+  if (!body || typeof body !== 'object') throw new Error('VoiceGuard API returned an unreadable response.');
   return body;
 }
 
@@ -122,6 +133,8 @@ let processingVoiceTurn = false;
 let voiceHistory = [];
 let voiceConversationId = newVoiceConversationId();
 let finishActiveSpeech = null;
+let queuedSpeechTurns = [];
+let lastApprovedReply = '';
 
 function newVoiceConversationId() {
   return `voice-${window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`}`;
@@ -130,6 +143,10 @@ function newVoiceConversationId() {
 function setCallState(text, state = '') {
   $('#call-state').textContent = text;
   $('#call-state').className = `call-state ${state}`;
+}
+
+function listeningState() {
+  return microphoneMuted ? 'Muted' : recognition ? 'Listening' : 'Text conversation';
 }
 
 function setVoiceSafety(text, risk = '—', auditId = '') {
@@ -187,6 +204,9 @@ function configureRecognition() {
       console.warn('VoiceGuard speech recognition error:', event.error);
       $('#voice-support').textContent = messages[event.error] || `Speech recognition error: ${event.error}. You can continue by typing.`;
       setCallState('Text conversation', 'connected');
+      if (event.error !== 'no-speech' && event.error !== 'aborted') {
+        $('#voice-support').textContent += ' Typed messages remain available.';
+      }
     }
     if (['not-allowed', 'service-not-allowed', 'audio-capture', 'network', 'language-not-supported'].includes(event.error)) {
       if (recognition === instance) recognition = null;
@@ -215,10 +235,30 @@ function updateVoiceControls() {
   $('#end-call').disabled = !callActive;
 }
 
+function primeSpeechOutput() {
+  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return false;
+  try {
+    // Some browsers need speech synthesis touched directly from the Start Call gesture.
+    const silent = new SpeechSynthesisUtterance(' ');
+    silent.volume = 0;
+    window.speechSynthesis.speak(silent);
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.resume?.();
+    return true;
+  } catch (_) { return false; }
+}
+
 async function startVoiceCall() {
+  primeSpeechOutput();
+  voiceHistory = [];
+  queuedSpeechTurns = [];
+  lastApprovedReply = '';
+  voiceConversationId = newVoiceConversationId();
+  $('#voice-messages').replaceChildren();
+  $('#speak-last').disabled = true;
+  setVoiceSafety('Waiting');
   callActive = true;
   microphoneMuted = false;
-  voiceConversationId = newVoiceConversationId();
   updateVoiceControls();
   if (!SpeechRecognitionApi) {
     setCallState('Text conversation', 'connected');
@@ -247,7 +287,7 @@ async function startVoiceCall() {
     recognition = configureRecognition();
     setCallState('Listening', 'connected');
     $('#voice-support').textContent = window.speechSynthesis
-      ? 'Microphone ready. Agent replies are checked by VoiceGuard before browser speech synthesis.'
+      ? 'Microphone ready. VoiceGuard checks each reply before browser speech synthesis. Use “Speak last approved reply” if automatic playback is blocked.'
       : 'Microphone ready. Speech synthesis is unavailable; approved replies will appear as text.';
     startRecognition();
   } catch (error) {
@@ -266,16 +306,20 @@ async function startVoiceCall() {
 }
 
 function queueVoiceTurn(text) {
-  if (!callActive || processingVoiceTurn) return;
-  processVoiceTurn(text, true);
+  if (!callActive || microphoneMuted || !text.trim()) return;
+  queuedSpeechTurns.push(text.trim());
+  if (!processingVoiceTurn) drainSpeechQueue();
+}
+
+function drainSpeechQueue() {
+  if (!callActive || microphoneMuted || processingVoiceTurn || !queuedSpeechTurns.length) return;
+  const nextText = queuedSpeechTurns.shift();
+  processVoiceTurn(nextText, true);
 }
 
 async function processVoiceTurn(text, fromSpeech = false) {
   if (!text.trim()) return false;
-  if (processingVoiceTurn) {
-    $('#voice-support').textContent = 'Please wait for the current safety check to finish.';
-    return false;
-  }
+  if (processingVoiceTurn) return false;
   processingVoiceTurn = true;
   if (recognition && callActive && !microphoneMuted) {
     try { recognition.stop(); } catch (_) { /* already stopped */ }
@@ -288,6 +332,10 @@ async function processVoiceTurn(text, fromSpeech = false) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ conversation_id: voiceConversationId, history: voiceHistory.slice(-40), user_text: text })
     });
+    if (typeof result.response_text !== 'string' || result.speak_allowed !== true || !result.audit?.audit_id) {
+      // Fail closed: never display or speak an unapproved, incomplete API response.
+      throw new Error('VoiceGuard did not approve a complete reply. Nothing was shown or spoken.');
+    }
     const blockedStatus = result.blocked ? 'Unsafe draft blocked · safe fallback used' : 'VoiceGuard checked';
     appendVoiceMessage('agent', result.response_text, `${blockedStatus} · risk ${result.risk_score}/100`);
     voiceHistory.push({ speaker: 'user', text }, { speaker: 'agent', text: result.response_text });
@@ -295,13 +343,20 @@ async function processVoiceTurn(text, fromSpeech = false) {
     setVoiceSafety(result.blocked ? 'Blocked · fallback approved' :
       result.response_status === 'safe' ? 'Safe to speak' : 'Safe reply · other call findings',
       result.risk_score, result.audit.audit_id);
+    lastApprovedReply = result.response_text;
+    $('#speak-last').disabled = !callActive || !$('#speech-output').checked || !window.speechSynthesis || !window.SpeechSynthesisUtterance;
     if (callActive && result.speak_allowed === true && $('#speech-output').checked && window.speechSynthesis && window.SpeechSynthesisUtterance) {
       const playback = speakApprovedResponse(result.response_text);
       // Keep microphone recognition paused through playback to prevent echo.
       // Text-only mode must not wait on a browser utterance to finish.
       if (fromSpeech || recognition) await playback;
     } else if (callActive) {
-      setCallState(microphoneMuted ? 'Muted' : SpeechRecognitionApi ? 'Listening' : 'Text conversation', 'connected');
+      setCallState(listeningState(), 'connected');
+      if (!$('#speech-output').checked) {
+        $('#voice-support').textContent = 'Reply approved and shown as text. Turn on “Speak approved replies” to hear replies.';
+      } else if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+        $('#voice-support').textContent = 'Reply approved and shown as text. Speech synthesis is not supported in this browser.';
+      }
     }
     await load();
     return true;
@@ -313,7 +368,8 @@ async function processVoiceTurn(text, fromSpeech = false) {
     return false;
   } finally {
     processingVoiceTurn = false;
-    if (callActive && !microphoneMuted) startRecognition();
+    if (callActive && !microphoneMuted && queuedSpeechTurns.length) drainSpeechQueue();
+    else if (callActive && !microphoneMuted) startRecognition();
   }
 }
 
@@ -329,15 +385,17 @@ function speakApprovedResponse(text) {
       finished = true;
       window.clearTimeout(timeout);
       if (finishActiveSpeech === finish) finishActiveSpeech = null;
-      if (callActive) setCallState(microphoneMuted ? 'Muted' : SpeechRecognitionApi ? 'Listening' : 'Text conversation', 'connected');
+      if (callActive) setCallState(listeningState(), 'connected');
       resolve();
     };
     try {
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.onstart = () => { if (callActive) setCallState('Speaking approved reply', 'connected'); };
       utterance.onend = finish;
-      utterance.onerror = () => {
-        $('#voice-support').textContent = 'Speech playback failed. The approved response is available in the transcript.';
+      utterance.onerror = (event) => {
+        if (event.error === 'canceled') { finish(); return; }
+        const reason = event.error && event.error !== 'canceled' ? ` (${event.error})` : '';
+        $('#voice-support').textContent = `Speech playback failed${reason}. The approved reply is in the transcript; use “Speak last approved reply” to retry.`;
         finish();
       };
       finishActiveSpeech = finish;
@@ -349,6 +407,25 @@ function speakApprovedResponse(text) {
     }
   });
 }
+
+$('#speak-last').onclick = () => {
+  if (!callActive || !lastApprovedReply || !$('#speech-output').checked) return;
+  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+    $('#voice-support').textContent = 'Speech synthesis is not supported in this browser; the approved reply is available as text.';
+    return;
+  }
+  primeSpeechOutput();
+  speakApprovedResponse(lastApprovedReply);
+};
+$('#speech-output').onchange = () => {
+  $('#speak-last').disabled = !callActive || !$('#speech-output').checked || !lastApprovedReply || !window.speechSynthesis || !window.SpeechSynthesisUtterance;
+  if (!$('#speech-output').checked) {
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    finishActiveSpeech?.();
+    $('#voice-support').textContent = 'Speech output is off. Approved replies will appear as text only.';
+  }
+  else if (lastApprovedReply) $('#voice-support').textContent = 'Speech output is on. Use “Speak last approved reply” to replay the approved response.';
+};
 
 $('#start-call').onclick = startVoiceCall;
 $('#mute-call').onclick = () => {
@@ -365,6 +442,8 @@ $('#mute-call').onclick = () => {
 $('#end-call').onclick = () => {
   callActive = false;
   microphoneMuted = false;
+  queuedSpeechTurns = [];
+  $('#speak-last').disabled = true;
   if (recognition) { recognition.onend = null; recognition.stop(); recognition = null; }
   if (window.speechSynthesis) window.speechSynthesis.cancel();
   finishActiveSpeech?.();
@@ -373,6 +452,9 @@ $('#end-call').onclick = () => {
 };
 $('#clear-call').onclick = () => {
   voiceHistory = [];
+  queuedSpeechTurns = [];
+  lastApprovedReply = '';
+  $('#speak-last').disabled = true;
   voiceConversationId = newVoiceConversationId();
   $('#voice-messages').replaceChildren();
   setVoiceSafety('Waiting');
@@ -408,6 +490,10 @@ if (!SpeechRecognitionApi) {
   $('#voice-support').textContent = 'Speech recognition is unsupported here. The live agent can still be used in text mode.';
 } else {
   $('#voice-support').textContent = 'Press Start Call and allow microphone access. Use the text box if recognition is unavailable.';
+}
+if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+  $('#voice-support').textContent = 'Browser speech synthesis is unsupported. Text conversations and safety checks remain available.';
+  $('#speak-last').disabled = true;
 }
 updateVoiceControls();
 load();
