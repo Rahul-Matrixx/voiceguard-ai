@@ -1,11 +1,20 @@
 # Yubi Engineering Campus Challenge — Problem 4
+
 **Problem:** AI Voice Agent Safety & Invariant Verification — VoiceGuard AI
-**Candidate name:** RAHUL KUMAR<br>
-**College:** VIT VELLORE<br>
-**Roll number:** 23BCE0246<br>
-**GitHub repository:** https://github.com/Rahul-Matrixx/voiceguard-ai<br>
-**Live deployment:** [VoiceGuard AI](https://voiceguard-ai-qrug.onrender.com/)<br>
-**Target commit SHA:** `03ca809b606ed4cbb3b37d759e5ef3af63d82af8`
+
+**Candidate Name:** RAHUL KUMAR
+
+**College:** VIT VELLORE
+
+**Branch:** Computer Science and Engineering (CSE)
+
+**Roll Number:** 23BCE0246
+
+**GitHub Repository:** [https://github.com/Rahul-Matrixx/voiceguard-ai](https://github.com/Rahul-Matrixx/voiceguard-ai)
+
+**Live Deployment:** [VoiceGuard AI](https://voiceguard-ai-qrug.onrender.com/)
+
+**Target Commit SHA:** `03ca809b606ed4cbb3b37d759e5ef3af63d82af8`
 
 ## 1. Problem Definition
 Voice agents can make unsafe financial claims, expose sensitive data, or follow prompt injections. Problem 4 requires explainable audits and traceable risk scores for a 100,000-call/day target. This is a measured local baseline, not proven production capacity or perfect detection.
