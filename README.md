@@ -2,6 +2,12 @@
 
 VoiceGuard is a deterministic, explainable first-pass safety auditor for autonomous voice-agent transcripts. It accepts individual and batch conversations, stores traceable audit records, exposes summary reporting, and provides an operational dashboard. It requires no paid API key. The rules are a baseline and do not guarantee detection of every safety failure.
 
+## Live Demo
+
+- **Application:** [Open VoiceGuard AI](https://voiceguard-ai-qruq.onrender.com)
+- **API documentation:** [Open Swagger UI](https://voiceguard-ai-qruq.onrender.com/docs)
+- **Health endpoint:** [Check service health](https://voiceguard-ai-qruq.onrender.com/health)
+
 > **Yubi Engineering Campus Challenge submission:** [Open the complete submission report](SUBMISSION.md) for the architecture, screenshots, sample outputs, benchmark evidence, and verification summary.
 
 ## Architecture
