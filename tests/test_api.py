@@ -4,7 +4,32 @@ from src.main import app
 
 def test_health():
     with TestClient(app) as client:
-        assert client.get("/health").status_code == 200
+        response = client.get("/health")
+        assert response.status_code == 200
+        assert response.json()["status"] == "ok"
+        assert response.json()["policy_version"]
+
+
+def test_root_serves_dashboard_and_static_assets():
+    with TestClient(app) as client:
+        dashboard = client.get("/")
+        script = client.get("/static/script.js")
+        assert dashboard.status_code == 200
+        assert "text/html" in dashboard.headers["content-type"]
+        assert "VoiceGuard | Safety Operations" in dashboard.text
+        assert "/static/script.js" in dashboard.text
+        assert script.status_code == 200
+        assert "function processVoiceTurn" in script.text
+
+
+def test_swagger_docs_and_openapi_are_available():
+    with TestClient(app) as client:
+        docs = client.get("/docs")
+        schema = client.get("/openapi.json")
+        assert docs.status_code == 200
+        assert "Swagger UI" in docs.text
+        assert schema.status_code == 200
+        assert "/voice-agent/turn" in schema.json()["paths"]
 
 
 def test_audit_roundtrip():
