@@ -1,0 +1,50 @@
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.venv/
+venv/
+env/
+ENV/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+.secrets/
+secrets/
+*.secret
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+
+# Local databases, logs, and temporary files
+*.db
+*.sqlite
+*.sqlite3
+*.log
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+tmp/
+temp/
+
+# OS/editor artifacts
+.DS_Store
+Thumbs.db
+*.iml
+.vscode/
+
+# Temporary benchmark work; committed JSON results remain submission evidence
+benchmarks/tmp/
+benchmarks/temp/
+benchmarks/results/latest.json
+

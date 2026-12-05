@@ -1,0 +1,50 @@
+{
+  "environment": {
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "sqlite": "3.49.1",
+    "sqlalchemy": "2.0.36",
+    "pandas": "2.2.3"
+  },
+  "count": 100000,
+  "label_set": {
+    "examples": 11,
+    "positive": 7,
+    "negative": 4
+  },
+  "detector_only": {
+    "total_seconds": 1.9470552001148462,
+    "throughput_per_second": 51359.61219491956,
+    "average_latency_ms": 0.01610120930010453,
+    "p50_latency_ms": 0.015199882909655571,
+    "p95_latency_ms": 0.028899870812892914,
+    "p99_latency_ms": 0.04369998350739479,
+    "peak_traced_memory_bytes_on_sample": 15711,
+    "memory_sample_items": 1000,
+    "precision": 0.8571563266075806,
+    "recall": 0.8571428571428571,
+    "f1": 0.8571495918223032
+  },
+  "end_to_end_api_sqlite": {
+    "scope": "FastAPI batch endpoint, validation, detection, SQLite transactions, response serialization",
+    "conversation_count": 100000,
+    "batch_size": 250,
+    "batch_requests": 400,
+    "total_seconds": 42.23813150008209,
+    "conversations_per_second": 2367.5289708259384,
+    "average_latency_ms": 100.4467204969842,
+    "p50_latency_ms": 94.02040007989854,
+    "p95_latency_ms": 157.47599520254877,
+    "p99_latency_ms": 278.0899390438567,
+    "peak_traced_memory_bytes_first_batch": 1637288,
+    "precision": 0.8571563266075806,
+    "recall": 0.8571428571428571,
+    "f1": 0.8571495918223032,
+    "request_latency_note": "latencies are for 250-item batch HTTP requests, not single conversation requests"
+  },
+  "limitations": [
+    "Synthetic labelled set has 11 hand-authored examples and is not a quality estimate.",
+    "Sequential local run; not a concurrent or production capacity test.",
+    "Memory is sampled with tracemalloc on 1,000 detector items and the first API batch; that batch latency includes tracing overhead."
+  ]
+}
